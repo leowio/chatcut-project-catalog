@@ -1,0 +1,8 @@
+{
+  "id": "chatcut.project-tags",
+  "name": "项目标签",
+  "description": "手动或用 AI 给项目打标签，支持组合筛选和分类看板。",
+  "version": "1.1.1",
+  "engines": { "chatcut-plugin": "^0.1.0" },
+  "entries": { "client": "src/client.tsx", "host": "src/host.ts" }
+}

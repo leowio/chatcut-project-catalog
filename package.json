@@ -1,0 +1,21 @@
+{
+  "name": "chatcut-project-catalog",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "test": "tsx --test tests/*.test.ts",
+    "lint": "oxlint src tests scripts && oxfmt --check .",
+    "format": "oxfmt --write .",
+    "check": "node scripts/author.mjs check",
+    "build": "node scripts/author.mjs build",
+    "verify": "npm run lint && npm test && npm run check && npm run build"
+  },
+  "devDependencies": {
+    "oxfmt": "0.41.0",
+    "oxlint": "1.58.0",
+    "tsx": "4.21.0"
+  },
+  "engines": {
+    "node": ">=22.18.0"
+  }
+}

@@ -1,0 +1,335 @@
+import "@chatcut/plugin/remote";
+import type {
+  LibraryProject,
+  PluginClientContext,
+  ProjectLibraryView,
+} from "@chatcut/plugin";
+
+import { Button } from "@chatcut/ui/button";
+import { Input } from "@chatcut/ui/input";
+import { useEffect, useRef, useState } from "react";
+
+import { messages } from "./messages";
+import { createTagStore } from "./store";
+import { promptFor, suggest } from "./agent";
+import { dot, Library, styles } from "./library";
+import { split, toggle } from "./tags";
+export const inject = ["contextMenus", "slots", "locale", "remote", "projects"];
+
+export function apply(ctx: PluginClientContext) {
+  const { locale, projects, slots } = ctx;
+  if (!slots || !locale || !projects) return;
+  locale.register("chatcut.project-tags", messages);
+  const t = locale.bind("chatcut.project-tags");
+  const { useTags, transact } = createTagStore(ctx);
+  function Filter({ view }: { view: ProjectLibraryView }) {
+    const { rows, error, loaded } = useTags();
+    const [editing, setEditing] = useState<LibraryProject>();
+    // The toolbar outlives the native menu and the filtered project tile.
+    useEffect(
+      () =>
+        loaded && !error
+          ? ctx.contextMenus?.register({
+              id: "edit-tags",
+              order: 0,
+              resolve: (project) => [
+                {
+                  icon: { key: "chatcut.project-tags.tag" },
+                  id: "edit",
+                  label: t("编辑标签"),
+                  run: () => setEditing(project),
+                },
+              ],
+              target: "project",
+            })
+          : undefined,
+      [loaded, error],
+    );
+    if (error && !editing)
+      return <Button onClick={() => void transact()}>{t("失败")}</Button>;
+    return (
+      <>
+        <Library projects={projects!} rows={rows} t={t} view={view} />
+        {editing && (
+          <Edit
+            key={editing.id}
+            onClose={() => setEditing(undefined)}
+            project={editing}
+          />
+        )}
+      </>
+    );
+  }
+  function Labels({ project }: { project: LibraryProject }) {
+    const { rows } = useTags();
+    if (!rows[project.id]?.length) return null;
+    return (
+      <div style={{ display: "flex", gap: 4, overflow: "hidden" }}>
+        {rows[project.id]?.map((tag) => (
+          <span
+            className="text-ui-caption rounded-control bg-surface-overlay text-text-secondary truncate"
+            key={tag}
+            style={{
+              alignItems: "center",
+              display: "inline-flex",
+              gap: 4,
+              padding: "1px 6px",
+            }}
+          >
+            {dot(tag)}
+            {tag}
+          </span>
+        ))}
+      </div>
+    );
+  }
+  let activeEditor: PluginClientContext | undefined;
+  function Edit({
+    onClose,
+    project,
+  }: {
+    onClose?: () => void;
+    project: LibraryProject;
+  }) {
+    const { rows, error, loaded } = useTags();
+    const [draft, setDraft] = useState<string | undefined>(() =>
+      onClose ? (rows[project.id] ?? []).join(", ") : undefined,
+    );
+    const editor =
+      draft !== undefined &&
+      activeEditor?.project?.getSnapshot().projectId === project.id
+        ? activeEditor
+        : undefined;
+    const [saving, setSaving] = useState(false);
+    const [instruction, setInstruction] = useState("");
+    const [message, setMessage] = useState("");
+    const [running, setRunning] = useState(false);
+    const job = useRef<AbortController | null>(null);
+    const available =
+      draft === undefined ? [] : [...new Set(Object.values(rows).flat())].sort();
+    const tags = split(draft ?? "");
+    const invalid = tags.length > 20 || tags.some((tag) => tag.length > 32);
+    useEffect(() => () => job.current?.abort(), []);
+    function close() {
+      job.current?.abort();
+      job.current = null;
+      setRunning(false);
+      setMessage("");
+      setDraft(undefined);
+      onClose?.();
+    }
+    async function generate() {
+      if (!editor?.sessions || !editor.project || job.current) return;
+      const controller = new AbortController();
+      job.current = controller;
+      setRunning(true);
+      setMessage("");
+      try {
+        const suggested = await suggest(
+          editor.sessions,
+          promptFor(
+            editor.project.getSnapshot(),
+            [...new Set([...tags, ...available])],
+            instruction,
+            locale!.getSnapshot().active,
+          ),
+          controller.signal,
+        );
+        if (controller.signal.aborted) return;
+        setDraft([...new Set([...tags, ...suggested])].join(", "));
+        setMessage("已添加");
+      } catch (e) {
+        if (!controller.signal.aborted) {
+          console.error(e);
+          setMessage("AI失败");
+        }
+      } finally {
+        if (job.current === controller) {
+          job.current = null;
+          setRunning(false);
+        }
+      }
+    }
+    async function save() {
+      if (invalid || saving || running) return;
+      setSaving(true);
+      const saved = await transact({ id: project.id, tags });
+      setSaving(false);
+      if (saved) close();
+    }
+    return (
+      <>
+        {!onClose && (
+          <Button
+            disabled={!loaded && !error}
+            aria-label={t("标签") + " · " + project.name}
+            onClick={(e) => {
+              e.stopPropagation();
+              if (error) {
+                void transact();
+                return;
+              }
+              setDraft((rows[project.id] ?? []).join(", "));
+            }}
+            size="compact"
+            variant="ghost"
+          >
+            {t(error ? "失败" : "标签")}
+          </Button>
+        )}
+        {draft !== undefined && (
+          <dialog
+            className="pt-dialog bg-surface-overlay text-text-primary border-divider rounded-lg border shadow-xl"
+            onCancel={close}
+            onClick={(e) => e.stopPropagation()}
+            onKeyDown={(e) => e.stopPropagation()}
+            ref={(el) => {
+              if (el && !el.open) el.showModal();
+            }}
+            style={{ width: 420 }}
+          >
+            <style>{styles}</style>
+            <form
+              onSubmit={(e) => {
+                e.preventDefault();
+                void save();
+              }}
+            >
+              <header>
+                <strong title={project.name}>{project.name}</strong>
+              </header>
+              <Input
+                aria-label={t("项目标签")}
+                autoFocus
+                disabled={saving || running}
+                onChange={(e) => setDraft(e.target.value)}
+                placeholder={t("提示")}
+                value={draft}
+              />
+              {!!available.length && (
+                <div className="pt-chips">
+                  {available.map((tag) => (
+                    <Button
+                      aria-pressed={tags.includes(tag)}
+                      disabled={saving || running}
+                      key={tag}
+                      onClick={() => setDraft(toggle(tags, tag).join(", "))}
+                      size="dense"
+                      type="button"
+                      variant="outline"
+                    >
+                      {dot(tag)}
+                      {tag}
+                    </Button>
+                  ))}
+                </div>
+              )}
+              {editor?.sessions ? (
+                <>
+                  <div className="pt-row">
+                    <Input
+                      aria-label={t("偏好")}
+                      disabled={running || saving}
+                      maxLength={200}
+                      onChange={(e) => setInstruction(e.target.value)}
+                      onKeyDown={(e) => {
+                        if (e.key === "Enter" && !e.nativeEvent.isComposing) {
+                          e.preventDefault();
+                          void generate();
+                        }
+                      }}
+                      placeholder={t("偏好")}
+                      value={instruction}
+                    />
+                    <Button
+                      disabled={saving}
+                      onClick={() => (running ? job.current?.abort() : void generate())}
+                      size="compact"
+                      type="button"
+                      variant="secondary"
+                    >
+                      {t(running ? "停止" : "建议")}
+                    </Button>
+                  </div>
+                  <span className="text-text-secondary" role="status">
+                    {t(running ? "分析" : message || "会话")}
+                  </span>
+                </>
+              ) : (
+                !editor && (
+                  <Button
+                    disabled={saving || draft !== (rows[project.id] ?? []).join(", ")}
+                    onClick={() =>
+                      void projects!
+                        .open(project.id)
+                        .then(close, () => setMessage("读取失败"))
+                    }
+                    type="button"
+                    variant="secondary"
+                  >
+                    {t("打开")}
+                  </Button>
+                )
+              )}
+              {message === "读取失败" && <span role="alert">{t(message)}</span>}
+              {(invalid || error) && (
+                <span role="alert">{t(invalid ? "限制" : "失败")}</span>
+              )}
+              <footer>
+                <span className="pt-spacer" />
+                <Button disabled={saving} onClick={close} type="button" variant="ghost">
+                  {t("取消")}
+                </Button>
+                <Button disabled={running || saving || invalid} type="submit">
+                  {t("保存")}
+                </Button>
+              </footer>
+            </form>
+          </dialog>
+        )}
+      </>
+    );
+  }
+  slots.inject("contextMenu.icon", () =>
+    slots.register(
+      { key: "chatcut.project-tags.tag", name: "contextMenu.icon" },
+      () => (
+        <svg
+          aria-hidden="true"
+          fill="none"
+          height="16"
+          stroke="currentColor"
+          strokeLinejoin="round"
+          strokeWidth="1.8"
+          viewBox="0 0 24 24"
+          width="16"
+        >
+          <path d="M3 4a1 1 0 0 1 1-1h8l9 9a1.5 1.5 0 0 1 0 2l-7 7a1.5 1.5 0 0 1-2 0l-9-9Z" />
+          <circle cx="8" cy="8" r="1.4" />
+        </svg>
+      ),
+    ),
+  );
+  slots.inject("projects.toolbar.actions", () =>
+    slots.register({ id: "tag-filter", name: "projects.toolbar.actions" }, Filter),
+  );
+  slots.inject("projects.item.badges", () =>
+    slots.register({ id: "tag-labels", name: "projects.item.badges" }, Labels),
+  );
+  ctx.inject(["project"], (editor) => {
+    activeEditor = editor;
+    editor.effect(() => () => {
+      activeEditor = undefined;
+    });
+    slots.inject("editor.header.actions", () =>
+      slots.register(
+        { id: "current-project-tags", name: "editor.header.actions" },
+        () => {
+          const { name, projectId: id } = editor.project.getSnapshot();
+          return <Edit project={{ id, name }} />;
+        },
+      ),
+    );
+  });
+  void transact();
+}
