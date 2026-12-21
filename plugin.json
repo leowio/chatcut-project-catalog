@@ -1,8 +1,8 @@
 {
   "id": "chatcut.project-tags",
-  "name": "项目标签",
-  "description": "手动或用 AI 给项目打标签，支持组合筛选和分类看板。",
-  "version": "1.1.1",
+  "name": "项目分类",
+  "description": "自建项目分类，把同类型视频项目归类管理，支持批量归类、分类看板、组合筛选与 AI 推荐。",
+  "version": "1.2.0",
   "engines": { "chatcut-plugin": "^0.1.0" },
   "entries": { "client": "src/client.tsx", "host": "src/host.ts" }
 }
