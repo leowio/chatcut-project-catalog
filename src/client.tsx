@@ -9,11 +9,18 @@ import { Button } from "@chatcut/ui/button";
 import { Input } from "@chatcut/ui/input";
 import { useEffect, useRef, useState } from "react";
 
-import { messages } from "./messages";
-import { createTagStore } from "./store";
 import { promptFor, suggest } from "./agent";
 import { dot, Library, styles } from "./library";
-import { split, toggle } from "./tags";
+import { messages } from "./messages";
+import { createTagStore } from "./store";
+import {
+  MAX_TAG_LENGTH,
+  MAX_TAGS_PER_PROJECT,
+  mergeCategories,
+  split,
+  toggle,
+} from "./tags";
+
 export const inject = ["contextMenus", "slots", "locale", "remote", "projects"];
 
 export function apply(ctx: PluginClientContext) {
@@ -21,9 +28,10 @@ export function apply(ctx: PluginClientContext) {
   if (!slots || !locale || !projects) return;
   locale.register("chatcut.project-tags", messages);
   const t = locale.bind("chatcut.project-tags");
-  const { useTags, transact } = createTagStore(ctx);
+  const { useTags, transact, setFilter, toggleCategoryFilter } = createTagStore(ctx);
+
   function Filter({ view }: { view: ProjectLibraryView }) {
-    const { rows, error, loaded } = useTags();
+    const { categories, rows, filter, error, loaded } = useTags();
     const [editing, setEditing] = useState<LibraryProject>();
     // The toolbar outlives the native menu and the filtered project tile.
     useEffect(
@@ -36,7 +44,7 @@ export function apply(ctx: PluginClientContext) {
                 {
                   icon: { key: "chatcut.project-tags.tag" },
                   id: "edit",
-                  label: t("编辑标签"),
+                  label: t("设置分类"),
                   run: () => setEditing(project),
                 },
               ],
@@ -49,7 +57,16 @@ export function apply(ctx: PluginClientContext) {
       return <Button onClick={() => void transact()}>{t("失败")}</Button>;
     return (
       <>
-        <Library projects={projects!} rows={rows} t={t} view={view} />
+        <Library
+          categories={categories}
+          filter={filter}
+          projects={projects!}
+          rows={rows}
+          setFilter={setFilter}
+          t={t}
+          transact={transact}
+          view={view}
+        />
         {editing && (
           <Edit
             key={editing.id}
@@ -60,30 +77,47 @@ export function apply(ctx: PluginClientContext) {
       </>
     );
   }
+
   function Labels({ project }: { project: LibraryProject }) {
-    const { rows } = useTags();
-    if (!rows[project.id]?.length) return null;
+    const { rows, filter } = useTags();
+    const tags = rows[project.id];
+    if (!tags?.length) return null;
     return (
       <div style={{ display: "flex", gap: 4, overflow: "hidden" }}>
-        {rows[project.id]?.map((tag) => (
-          <span
-            className="text-ui-caption rounded-control bg-surface-overlay text-text-secondary truncate"
-            key={tag}
-            style={{
-              alignItems: "center",
-              display: "inline-flex",
-              gap: 4,
-              padding: "1px 6px",
-            }}
-          >
-            {dot(tag)}
-            {tag}
-          </span>
-        ))}
+        {tags.map((tag) => {
+          const active = filter.mode !== "untagged" && filter.tags.includes(tag);
+          return (
+            <button
+              aria-pressed={active}
+              className="text-ui-caption rounded-control bg-surface-overlay text-text-secondary truncate"
+              key={tag}
+              onClick={(e) => {
+                e.stopPropagation();
+                toggleCategoryFilter(tag);
+              }}
+              style={{
+                alignItems: "center",
+                border: active ? "1px solid var(--primary)" : "1px solid transparent",
+                color: active ? "var(--primary)" : undefined,
+                cursor: "pointer",
+                display: "inline-flex",
+                gap: 4,
+                padding: "1px 6px",
+              }}
+              title={t("停用提示")}
+              type="button"
+            >
+              {dot(tag)}
+              {tag}
+            </button>
+          );
+        })}
       </div>
     );
   }
+
   let activeEditor: PluginClientContext | undefined;
+
   function Edit({
     onClose,
     project,
@@ -91,7 +125,7 @@ export function apply(ctx: PluginClientContext) {
     onClose?: () => void;
     project: LibraryProject;
   }) {
-    const { rows, error, loaded } = useTags();
+    const { categories, rows, error, loaded } = useTags();
     const [draft, setDraft] = useState<string | undefined>(() =>
       onClose ? (rows[project.id] ?? []).join(", ") : undefined,
     );
@@ -105,11 +139,15 @@ export function apply(ctx: PluginClientContext) {
     const [message, setMessage] = useState("");
     const [running, setRunning] = useState(false);
     const job = useRef<AbortController | null>(null);
-    const available =
-      draft === undefined ? [] : [...new Set(Object.values(rows).flat())].sort();
+    const available = draft === undefined ? [] : mergeCategories(categories, rows);
     const tags = split(draft ?? "");
-    const invalid = tags.length > 20 || tags.some((tag) => tag.length > 32);
+    const invalid =
+      tags.length > MAX_TAGS_PER_PROJECT ||
+      tags.some((tag) => tag.length > MAX_TAG_LENGTH);
+    const currentTags = rows[project.id] ?? [];
+
     useEffect(() => () => job.current?.abort(), []);
+
     function close() {
       job.current?.abort();
       job.current = null;
@@ -118,6 +156,7 @@ export function apply(ctx: PluginClientContext) {
       setDraft(undefined);
       onClose?.();
     }
+
     async function generate() {
       if (!editor?.sessions || !editor.project || job.current) return;
       const controller = new AbortController();
@@ -150,31 +189,55 @@ export function apply(ctx: PluginClientContext) {
         }
       }
     }
+
     async function save() {
       if (invalid || saving || running) return;
       setSaving(true);
-      const saved = await transact({ id: project.id, tags });
+      const saved = await transact({ type: "save", id: project.id, tags });
       setSaving(false);
       if (saved) close();
     }
+
     return (
       <>
         {!onClose && (
           <Button
+            aria-label={t("项目分类") + " · " + project.name}
             disabled={!loaded && !error}
-            aria-label={t("标签") + " · " + project.name}
             onClick={(e) => {
               e.stopPropagation();
               if (error) {
                 void transact();
                 return;
               }
-              setDraft((rows[project.id] ?? []).join(", "));
+              setDraft(currentTags.join(", "));
             }}
             size="compact"
             variant="ghost"
           >
-            {t(error ? "失败" : "标签")}
+            {error ? (
+              t("失败")
+            ) : currentTags.length ? (
+              <>
+                {dot(currentTags[0])}
+                <span
+                  style={{
+                    maxWidth: 96,
+                    overflow: "hidden",
+                    textOverflow: "ellipsis",
+                  }}
+                >
+                  {currentTags[0]}
+                </span>
+                {currentTags.length > 1 && (
+                  <span style={{ fontSize: 11, opacity: 0.75 }}>
+                    +{currentTags.length - 1}
+                  </span>
+                )}
+              </>
+            ) : (
+              t("分类")
+            )}
           </Button>
         )}
         {draft !== undefined && (
@@ -186,10 +249,11 @@ export function apply(ctx: PluginClientContext) {
             ref={(el) => {
               if (el && !el.open) el.showModal();
             }}
-            style={{ width: 420 }}
+            style={{ width: 440 }}
           >
             <style>{styles}</style>
             <form
+              className="pt-edit-form"
               onSubmit={(e) => {
                 e.preventDefault();
                 void save();
@@ -198,32 +262,35 @@ export function apply(ctx: PluginClientContext) {
               <header>
                 <strong title={project.name}>{project.name}</strong>
               </header>
+              {!!available.length && (
+                <>
+                  <span className="pt-section-label">{t("已有分类")}</span>
+                  <div className="pt-chips">
+                    {available.map((tag) => (
+                      <Button
+                        aria-pressed={tags.includes(tag)}
+                        disabled={saving || running}
+                        key={tag}
+                        onClick={() => setDraft(toggle(tags, tag).join(", "))}
+                        size="dense"
+                        type="button"
+                        variant="outline"
+                      >
+                        {dot(tag)}
+                        {tag}
+                      </Button>
+                    ))}
+                  </div>
+                </>
+              )}
               <Input
-                aria-label={t("项目标签")}
+                aria-label={t("项目分类")}
                 autoFocus
                 disabled={saving || running}
                 onChange={(e) => setDraft(e.target.value)}
                 placeholder={t("提示")}
                 value={draft}
               />
-              {!!available.length && (
-                <div className="pt-chips">
-                  {available.map((tag) => (
-                    <Button
-                      aria-pressed={tags.includes(tag)}
-                      disabled={saving || running}
-                      key={tag}
-                      onClick={() => setDraft(toggle(tags, tag).join(", "))}
-                      size="dense"
-                      type="button"
-                      variant="outline"
-                    >
-                      {dot(tag)}
-                      {tag}
-                    </Button>
-                  ))}
-                </div>
-              )}
               {editor?.sessions ? (
                 <>
                   <div className="pt-row">
@@ -258,14 +325,15 @@ export function apply(ctx: PluginClientContext) {
               ) : (
                 !editor && (
                   <Button
-                    disabled={saving || draft !== (rows[project.id] ?? []).join(", ")}
+                    disabled={saving || draft !== currentTags.join(", ")}
                     onClick={() =>
                       void projects!
                         .open(project.id)
                         .then(close, () => setMessage("读取失败"))
                     }
+                    size="dense"
                     type="button"
-                    variant="secondary"
+                    variant="ghost"
                   >
                     {t("打开")}
                   </Button>
@@ -290,6 +358,7 @@ export function apply(ctx: PluginClientContext) {
       </>
     );
   }
+
   slots.inject("contextMenu.icon", () =>
     slots.register(
       { key: "chatcut.project-tags.tag", name: "contextMenu.icon" },
@@ -299,23 +368,26 @@ export function apply(ctx: PluginClientContext) {
           fill="none"
           height="16"
           stroke="currentColor"
+          strokeLinecap="round"
           strokeLinejoin="round"
-          strokeWidth="1.8"
+          strokeWidth="1.7"
           viewBox="0 0 24 24"
           width="16"
         >
-          <path d="M3 4a1 1 0 0 1 1-1h8l9 9a1.5 1.5 0 0 1 0 2l-7 7a1.5 1.5 0 0 1-2 0l-9-9Z" />
-          <circle cx="8" cy="8" r="1.4" />
+          <path d="M3 7a2 2 0 0 1 2-2h4.2l2 2H19a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2Z" />
         </svg>
       ),
     ),
   );
+
   slots.inject("projects.toolbar.actions", () =>
     slots.register({ id: "tag-filter", name: "projects.toolbar.actions" }, Filter),
   );
+
   slots.inject("projects.item.badges", () =>
     slots.register({ id: "tag-labels", name: "projects.item.badges" }, Labels),
   );
+
   ctx.inject(["project"], (editor) => {
     activeEditor = editor;
     editor.effect(() => () => {
@@ -331,5 +403,6 @@ export function apply(ctx: PluginClientContext) {
       ),
     );
   });
+
   void transact();
 }
