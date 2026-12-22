@@ -1,111 +1,70 @@
-<div align="center">
+# ChatCut Project Catalog
 
-# ChatCut 项目分类 · Project Catalog
+English | [中文](README.zh-CN.md)
 
-**在 ChatCut 桌面端自建分类，把同类型视频项目归类到一起，让多栏目、多平台与多客户项目一目了然。**
+Organize local ChatCut Desktop projects with custom categories, batch assignment, filtering, a category board, and optional AI suggestions.
 
-[![CI](https://github.com/whoseJam/chatcut-project-catalog/actions/workflows/check.yml/badge.svg)](https://github.com/whoseJam/chatcut-project-catalog/actions/workflows/check.yml)
-![Version](https://img.shields.io/badge/version-1.2.0-blue)
-![ChatCut Plugin SDK](https://img.shields.io/badge/ChatCut%20Plugin%20SDK-%5E0.1.0-111827)
-![Language](https://img.shields.io/badge/UI-%E4%B8%AD%E6%96%87%20%7C%20English-10b981)
+![Projects page with category badges and toolbar entry](docs/images/01-projects-overview.png)
 
-<br />
+## Install
 
-![ChatCut 项目页展示彩色分类徽章与顶部项目分类入口](docs/images/01-projects-overview.png)
+### From GitHub
 
-</div>
-
----
-
-## 核心功能
-
-当你的视频项目按发布平台（抖音、小红书、视频号）、内容栏目（口播、测评、Vlog）或不同客户不断增多时，单靠平铺列表很难快速定位。**项目分类**直接融入 ChatCut 原生「项目」页与编辑器顶栏，提供一套轻量、零侵入的整理工作流：
-
-- **直接自建分类**：无需先给单个项目打标，打开「项目分类」即可随时新建、重命名或删除自定义分类，新建的空分类也会持久保留。
-- **一键批量归类**：在任意分类下搜索并多选项目，一次完成归类或移出；支持「仅看未分类」快速清理积压工程。
-- **多列分类看板**：按分类分列总览全部项目，点列标题即可回到项目页聚焦该分类，点卡片直接进入剪辑。
-- **一键徽章筛选与多维组合**：在项目页直接点击任意项目上的彩色分类徽章即可秒切筛选；也支持「满足任一分类 / 同时满足全部 / 未分类」组合筛选。
-- **编辑器内一键归类 + AI 推荐**：剪辑过程中随时从顶部栏查看或调整当前项目分类，也可一键让当前项目的 AI 助手结合项目名称、素材与转录内容推荐分类，优先复用你已建好的分类体系。
-
----
-
-## 功能一览
-
-### 1. 自建、重命名与管理分类
-
-在项目页顶部点击 **「项目分类」** 打开管理面板：输入名称回车即可创建新分类；支持行内重命名（同步更新所有已归类项目，重名时自动合并去重）与安全删除（仅移除分类标记，绝不删除任何视频项目）。
-
-![分类管理面板：自建分类、多选筛选、重命名与删除](docs/images/02-category-manage.png)
-
-### 2. 批量归入项目
-
-告别反复右键逐个编辑。点击任意分类旁的 **「归入项目」**（或看板列标题右侧的 `+`），即可按名称搜索或勾选「仅看未分类」，一次把同类型视频项目全部归类到一起。同一个项目也支持同时归入多个分类（例如同时属于「抖音」与「商单」）。
-
-![批量归入项目视图：支持搜索、仅看未分类与多选归类](docs/images/03-batch-assign.png)
-
-### 3. 可视化分类看板
-
-切换到 **「分类看板」**，按自定义分类分列查看所有项目，未归类项目自动收纳在末尾。新建的空分类会直接给出「添加项目到此分类」入口；点击任意列标题立即筛选原生项目列表，点击卡片直接打开工程。
-
-![分类看板视图：按分类分列浏览与快速打开项目](docs/images/04-category-board.png)
-
-### 4. 单项目快速设置与 AI 推荐分类
-
-- **项目页右键菜单**：在项目卡片点击 `…` 或右键选择 **「设置分类」**，一键点选已有分类或输入新分类名。
-- **编辑器顶栏**：打开项目后，顶栏会直接展示当前所属分类；点击即可修改，或填写偏好（如「按发布平台和视频形式」）触发 **「AI 推荐」**，确认后再保存。
-
-![编辑器内设置分类与 AI 推荐分类对话框](docs/images/05-editor-category.png)
-
----
-
-## 快速安装
-
-### 方式一：从 GitHub 直接安装（推荐）
-
-1. 打开 ChatCut 桌面端，在顶部菜单或工作区面板中打开 **插件**（Workspace → Plugins）。
-2. 选择 **从 GitHub 安装**，粘贴仓库地址并确认安装：
+1. Open **Plugins** in ChatCut Desktop (`Workspace → Plugins`).
+2. Choose **Install from GitHub** and paste:
 
 ```text
 https://github.com/whoseJam/chatcut-project-catalog
 ```
 
-3. 回到 **项目** 页，即可在顶部工具栏看到 **「项目分类」** 按钮。
+3. Open the **Projects** page — **Categories** appears in the toolbar.
 
-### 方式二：下载安装包本地安装
+### From a `.chatcutplugin` package
 
-1. 前往 [Releases](https://github.com/whoseJam/chatcut-project-catalog/releases/latest) 下载最新的 `.chatcutplugin` 文件。
-2. 在 ChatCut 桌面端的插件管理页选择本地安装该文件即可。
+Download the `.chatcutplugin` file from [Releases](https://github.com/whoseJam/chatcut-project-catalog/releases/latest) and install it locally from the Plugins panel.
 
-> **版本要求与升级说明**
+> Requires a ChatCut Desktop build with project library slots and project context menus.
 >
-> - 需要支持项目库插件扩展位与项目右键菜单的 ChatCut 桌面端版本（建议升级至最新版本）。
-> - 本插件沿用 `chatcut.project-tags` 标识与原有本地存储域，从 `v1.1.x` 升级可无缝保留全部既有标签，并自动转为可管理的分类列表。
-> - ChatCut 会校验插件来源：此前通过本地包安装的用户请继续使用发布包更新，GitHub 安装不会覆盖同 ID 的本地安装。
+> Upgrading from `v1.1.x` keeps existing tags under `chatcut.project-tags` and shows them as categories automatically. Because ChatCut checks plugin origin, local installations must be updated with a release package rather than GitHub install.
 
----
+## Usage
 
-## 日常使用指南
+### Create, filter, and manage categories
 
-| 场景                   | 推荐操作                                                                                        |
-| :--------------------- | :---------------------------------------------------------------------------------------------- |
-| **搭建自己的分类体系** | 在项目页点击「项目分类」→ 顶部输入框键入分类名（如 `抖音`、`小红书`、`口播系列`）→ 点击「创建」 |
-| **整理历史积压项目**   | 在对应分类点击「归入项目」→ 开启「仅看未分类」→ 批量勾选同类项目 →「保存归类」                  |
-| **按分类专注浏览项目** | 直接点击项目卡片上的彩色分类徽章，或在「项目分类」中多选组合筛选；点击顶部 `×` 随时恢复全部项目 |
-| **按项目内容自动分类** | 打开项目 → 点击顶栏分类按钮 →（可选）填写分类偏好 → 点击「AI 推荐」→ 核对后「保存」             |
+Click **Categories** in the Projects toolbar to create custom categories (empty categories are kept), filter the native project list by **Any category**, **All selected**, or **Uncategorized**, rename categories across all assigned projects (merging duplicates automatically), or delete a category without affecting any project files.
 
----
+Clicking a colored badge on any project card filters the Projects page directly without opening the project.
 
-## 数据与隐私
+![Category manager dialog](docs/images/02-category-manage.png)
 
-- **纯本地存储、零项目侵入**：分类目录与归属关系仅保存在插件本地存储域中，不会改动你的项目时间线、素材或云端工程结构；禁用或卸载插件不影响任何视频项目。
-- **按需调用 AI**：手动创建、归类、筛选与看板均完全离线运行，不消耗任何模型额度。仅在你主动点击「AI 推荐」时，才会新建一条项目会话，将项目名、描述、画面尺寸、可见素材名、少量转录摘录与已有分类发给当前 Agent，用量与隐私策略遵循该 Agent 设置。
-- **安全提示**：插件包含在本机运行的 Host 代码，请仅从可信来源安装。
+### Assign projects in batch
 
----
+Click **Assign** on any category row (or `+` on a board column) to add or remove multiple projects at once. Filter the checklist by name or toggle **Uncategorized only**. A project can belong to multiple categories.
 
-## 本地开发与构建
+![Batch project assignment dialog](docs/images/03-batch-assign.png)
 
-环境要求：Node.js `>= 22.18.0`。
+### Category board
+
+Switch to **Board** to browse projects grouped in columns by category, with uncategorized projects at the end. Click a column title to filter the Projects page, or click a card to open the project.
+
+![Category board view](docs/images/04-category-board.png)
+
+### Per-project editing and AI suggestions
+
+- **From Projects**: right-click a project (or open its `…` menu) and choose **Set categories**.
+- **From an open Editor**: click the category button in the top bar to edit categories or click **AI suggest** (with optional instructions) to get suggestions from the current project's assistant.
+
+![Editor category dialog with AI suggestions](docs/images/05-editor-category.png)
+
+## Storage & privacy
+
+- Categories and assignments are stored locally in the plugin's own storage domain. Project timelines and media files are never modified, and disabling or removing the plugin leaves projects intact.
+- Manual categorization works offline and uses no AI credits. Clicking **AI suggest** starts a project chat and sends the project name, description, resolution, visible asset names, short transcript excerpts, existing categories, and your optional instructions to the active Agent.
+- Plugins run host code on your machine. Install only from sources you trust.
+
+## Development
+
+Requires Node.js `>= 22.18.0`.
 
 ```sh
 npm ci
@@ -113,11 +72,11 @@ npm run lint
 npm test
 ```
 
-完整类型检查与 `.chatcutplugin` 打包需要对应目标桌面版的 ChatCut 插件开发套件（可通过运行中的桌面端 `read_plugin_authoring` 获取套件并安装依赖）：
+Full type checking and packaging require a matching ChatCut plugin authoring kit (available via `read_plugin_authoring` from a running Desktop build):
 
 ```sh
 export CHATCUT_PLUGIN_KIT=/path/to/kit
 npm run verify
 ```
 
-发布新版时，将构建产物 `dist/chatcut-project-catalog.chatcutplugin` 上传为对应版本 GitHub Release 的唯一插件包。
+Upload `dist/chatcut-project-catalog.chatcutplugin` as the sole asset on the corresponding GitHub Release.
